@@ -575,10 +575,9 @@ def safe_str(val):
 def _normalize_base_art_name(name: Optional[str]) -> str:
     return (name or "").split("(")[0].split(",")[0].strip()
 
-# Arter i denne liste bliver aldrig filtreret fra af excluded-species logik.
-FORCED_INCLUDED_SPECIES_KEYS = {
-    "sort glente",
-}
+def _normalize_species_match_name(name: Optional[str]) -> str:
+    # Streng normalisering til eksakt match mod admins eksklusionsliste.
+    return " ".join(str(name or "").strip().split())
 
 def _get_excluded_species_keys() -> set:
     try:
@@ -586,19 +585,17 @@ def _get_excluded_species_keys() -> set:
     except Exception:
         names = []
     return {
-        _normalize_base_art_name(name).casefold()
+        _normalize_species_match_name(name).casefold()
         for name in names
-        if _normalize_base_art_name(name)
+        if _normalize_species_match_name(name)
     }
 
 def _is_excluded_species(name: Optional[str], excluded_keys: Optional[set] = None) -> bool:
     keys = excluded_keys if excluded_keys is not None else _get_excluded_species_keys()
-    base_name = _normalize_base_art_name(name)
-    if not base_name:
+    match_name = _normalize_species_match_name(name)
+    if not match_name:
         return False
-    if base_name.casefold() in FORCED_INCLUDED_SPECIES_KEYS:
-        return False
-    return base_name.casefold() in keys
+    return match_name.casefold() in keys
 
 def merged_note_text(turnoter: Any, fuglenoter: Any) -> str:
     turnoter_str = safe_str(turnoter).strip()
@@ -772,7 +769,7 @@ def _firsts_from_obs(obs_iter: List[Observation], excluded_keys: Optional[set] =
         navn = _normalize_base_art_name(o.artnavn)
         if "sp." in navn or "/" in navn or " x " in navn:
             continue
-        if _is_excluded_species(navn, blocked):
+        if _is_excluded_species(o.artnavn, blocked):
             continue
         key = navn.casefold()
         has_obsid = bool(str(o.obsid or "").strip())
@@ -1446,7 +1443,7 @@ async def generate_scoreboards_from_lists(aar: int):
 
     def _is_valid_art(name: str) -> bool:
         n = _normalize_base_art_name(name)
-        if _is_excluded_species(n, excluded_keys):
+        if _is_excluded_species(name, excluded_keys):
             return False
         return ("sp." not in n) and ("/" not in n) and (" x " not in n)
 
@@ -1606,7 +1603,7 @@ async def generate_kommune_scoreboards(aar: int, users: List[User]):
 
     def _is_valid_art(name: str) -> bool:
         n = _normalize_base_art_name(name)
-        if _is_excluded_species(n, excluded_keys):
+        if _is_excluded_species(name, excluded_keys):
             return False
         return ("sp." not in n) and ("/" not in n) and (" x " not in n)
 
@@ -1726,7 +1723,7 @@ async def generate_global_scoreboards_all_time():
 
     def _is_valid_art(name: str) -> bool:
         n = _normalize_base_art_name(name)
-        if _is_excluded_species(n, excluded_keys):
+        if _is_excluded_species(name, excluded_keys):
             return False
         return ("sp." not in n) and ("/" not in n) and (" x " not in n)
 

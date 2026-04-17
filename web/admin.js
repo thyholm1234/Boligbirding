@@ -1,4 +1,4 @@
-// Version: 1.13.14 - 2026-04-17 11.28.55
+// Version: 1.13.15 - 2026-04-17 11.32.31
 // © Christian Vemmelund Helligsø
 async function getApiMessage(res, fallback) {
     let data = null;
