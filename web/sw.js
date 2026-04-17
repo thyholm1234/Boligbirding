@@ -1,7 +1,7 @@
-// Version: 1.13.13 - 2026-03-10 17.32.05
+// Version: 1.13.14 - 2026-04-17 11.28.55
 // © Christian Vemmelund Helligsø
 
-const CACHE_NAME = 'boligbirding-v1.13.13';
+const CACHE_NAME = 'boligbirding-v1.13.14';
 const PRECACHE_URLS = [
   '/', '/index.html', '/style.css', '/app.js', '/manifest.webmanifest',
   '/icons/icon-192.png', '/icons/icon-512.png'
