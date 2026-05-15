@@ -2863,45 +2863,17 @@ async def profile_data(request: Request):
     year_dirs = [int(n) for n in os.listdir(data_root) if n.isdigit()]
     year_dirs.sort()
 
-    years = []
-    matrikel_years = []
+    # Prefill counts from existing cached per-user files (may be missing for some years)
     global_by_year: Dict[int, int] = {}
     matrikel_by_year: Dict[int, int] = {}
-
     for year in year_dirs:
         user_dir = os.path.join(data_root, str(year), "obser", obserkode)
         glist = _load_json(os.path.join(user_dir, "global.json"))
-        if glist is None:
-            continue
-        gcount = len(glist)
-        global_by_year[year] = gcount
-
+        if glist is not None:
+            global_by_year[year] = len(glist)
         mlist = _load_json(os.path.join(user_dir, "matrikelarter.json"))
-        mcount = 0
         if mlist is not None:
-            mcount = len(mlist)
-            matrikel_by_year[year] = mcount
-
-        rank = None
-        sb_path = os.path.join(data_root, str(year), "scoreboards", "global_alle", "scoreboard.json")
-        sb_rows = _load_json(sb_path) or []
-        for row in sb_rows:
-            if row.get("obserkode") == obserkode:
-                rank = row.get("placering")
-                break
-
-        if gcount > 0:
-            years.append({"year": year, "count": gcount, "rank": rank})
-
-        if mcount > 0:
-            rank_matrikel = None
-            sb_m_path = os.path.join(data_root, str(year), "scoreboards", "global_matrikel", "scoreboard.json")
-            sb_m_rows = _load_json(sb_m_path) or []
-            for row in sb_m_rows:
-                if row.get("obserkode") == obserkode:
-                    rank_matrikel = row.get("placering")
-                    break
-            matrikel_years.append({"year": year, "count": mcount, "rank": rank_matrikel})
+            matrikel_by_year[year] = len(mlist)
 
     # Observationer pr. aar (fra DB)
     obs_by_year: Dict[int, int] = {}
@@ -2915,6 +2887,34 @@ async def profile_data(request: Request):
             obs_by_year[d.year] = obs_by_year.get(d.year, 0) + 1
 
     all_years = sorted(set(year_dirs) | set(obs_by_year.keys()) | set(matrikel_by_year.keys()))
+
+    years: List[Dict[str, Any]] = []
+    matrikel_years: List[Dict[str, Any]] = []
+    for year in all_years:
+        gcount = global_by_year.get(year, 0)
+        mcount = matrikel_by_year.get(year, 0)
+
+        rank = None
+        sb_path = os.path.join(data_root, str(year), "scoreboards", "global_alle", "scoreboard.json")
+        sb_rows = _load_json(sb_path) or []
+        for row in sb_rows:
+            if row.get("obserkode") == obserkode:
+                rank = row.get("placering")
+                break
+
+        # Include year when there are either cached list entries or DB observations
+        if gcount > 0 or obs_by_year.get(year, 0) > 0:
+            years.append({"year": year, "count": gcount, "rank": rank})
+
+        if mcount > 0:
+            rank_matrikel = None
+            sb_m_path = os.path.join(data_root, str(year), "scoreboards", "global_matrikel", "scoreboard.json")
+            sb_m_rows = _load_json(sb_m_path) or []
+            for row in sb_m_rows:
+                if row.get("obserkode") == obserkode:
+                    rank_matrikel = row.get("placering")
+                    break
+            matrikel_years.append({"year": year, "count": mcount, "rank": rank_matrikel})
 
     chart_global = [
         {"year": y, "count": global_by_year.get(y, 0)}
@@ -3027,45 +3027,17 @@ async def statistik_data(obserkode: str):
     year_dirs = [int(n) for n in os.listdir(data_root) if n.isdigit()]
     year_dirs.sort()
 
-    years = []
-    matrikel_years = []
+    # Prefill counts from existing cached per-user files (may be missing for some years)
     global_by_year: Dict[int, int] = {}
     matrikel_by_year: Dict[int, int] = {}
-
     for year in year_dirs:
         user_dir = os.path.join(data_root, str(year), "obser", obserkode)
         glist = _load_json(os.path.join(user_dir, "global.json"))
-        if glist is None:
-            continue
-        gcount = len(glist)
-        global_by_year[year] = gcount
-
+        if glist is not None:
+            global_by_year[year] = len(glist)
         mlist = _load_json(os.path.join(user_dir, "matrikelarter.json"))
-        mcount = 0
         if mlist is not None:
-            mcount = len(mlist)
-            matrikel_by_year[year] = mcount
-
-        rank = None
-        sb_path = os.path.join(data_root, str(year), "scoreboards", "global_alle", "scoreboard.json")
-        sb_rows = _load_json(sb_path) or []
-        for row in sb_rows:
-            if row.get("obserkode") == obserkode:
-                rank = row.get("placering")
-                break
-
-        if gcount > 0:
-            years.append({"year": year, "count": gcount, "rank": rank})
-
-        if mcount > 0:
-            rank_matrikel = None
-            sb_m_path = os.path.join(data_root, str(year), "scoreboards", "global_matrikel", "scoreboard.json")
-            sb_m_rows = _load_json(sb_m_path) or []
-            for row in sb_m_rows:
-                if row.get("obserkode") == obserkode:
-                    rank_matrikel = row.get("placering")
-                    break
-            matrikel_years.append({"year": year, "count": mcount, "rank": rank_matrikel})
+            matrikel_by_year[year] = len(mlist)
 
     # Observationer pr. aar (fra DB)
     obs_by_year: Dict[int, int] = {}
@@ -3079,6 +3051,36 @@ async def statistik_data(obserkode: str):
             if not d:
                 continue
             obs_by_year[d.year] = obs_by_year.get(d.year, 0) + 1
+
+    # Build consolidated years + matrikel_years including years with DB obs but missing cached lists
+    all_years = sorted(set(year_dirs) | set(obs_by_year.keys()) | set(matrikel_by_year.keys()))
+
+    years = []
+    matrikel_years = []
+    for year in all_years:
+        gcount = global_by_year.get(year, 0)
+        mcount = matrikel_by_year.get(year, 0)
+
+        rank = None
+        sb_path = os.path.join(data_root, str(year), "scoreboards", "global_alle", "scoreboard.json")
+        sb_rows = _load_json(sb_path) or []
+        for row in sb_rows:
+            if row.get("obserkode") == obserkode:
+                rank = row.get("placering")
+                break
+
+        if gcount > 0 or obs_by_year.get(year, 0) > 0:
+            years.append({"year": year, "count": gcount, "rank": rank})
+
+        if mcount > 0:
+            rank_matrikel = None
+            sb_m_path = os.path.join(data_root, str(year), "scoreboards", "global_matrikel", "scoreboard.json")
+            sb_m_rows = _load_json(sb_m_path) or []
+            for row in sb_m_rows:
+                if row.get("obserkode") == obserkode:
+                    rank_matrikel = row.get("placering")
+                    break
+            matrikel_years.append({"year": year, "count": mcount, "rank": rank_matrikel})
 
     raw_filter = await get_global_filter()
     excluded_keys = _get_excluded_species_keys()
