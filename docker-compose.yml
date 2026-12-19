@@ -28,6 +28,8 @@ services:
   backend:
     build: ./server
     restart: unless-stopped
+    mem_limit: 2560m
+    memswap_limit: 2560m
     tty: true
     stdin_open: true
     logging:

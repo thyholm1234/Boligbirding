@@ -5058,12 +5058,25 @@ async def ensure_user_optional_columns():
             except Exception:
                 pass
 
+_SCHEDULER_LOCK_FH = None
+
 @app.on_event("startup")
 async def startup():
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
     await ensure_user_optional_columns()
     print("[START] DB klar. Static peger på:", WEB_DIR)
+    # Med flere uvicorn-workers må kun én køre de daglige jobs (ellers kører
+    # hver sync N gange parallelt, og containeren løber tør for RAM).
+    global _SCHEDULER_LOCK_FH
+    import fcntl
+    _SCHEDULER_LOCK_FH = open("/tmp/boligbirding-scheduler.lock", "w")
+    try:
+        fcntl.flock(_SCHEDULER_LOCK_FH, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        print(f"[SCHEDULE] Worker {os.getpid()}: scheduler kører i en anden worker")
+        return
+    print(f"[SCHEDULE] Worker {os.getpid()} ejer scheduleren")
     asyncio.create_task(schedule_daily_kommune_sync())
     asyncio.create_task(schedule_daily_year_sync())
     asyncio.create_task(schedule_daily_species_sync())
